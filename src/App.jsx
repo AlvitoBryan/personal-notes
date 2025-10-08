@@ -6,12 +6,14 @@ import NoteDetail from './components/NoteDetail';
 import AuthLogin from './components/AuthLogin';
 import AuthRegister from './components/AuthRegister';
 import { getActiveNotes, addNote, deleteNote as apiDeleteNote, getUserLogged, putAccessToken, getAccessToken } from './utils/network-data';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 
-function App() {
+function AppInner() {
   const [notes, setNotes] = useState([]);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { theme, toggleTheme } = useTheme();
 
   async function loadUserAndNotes() {
     setLoading(true);
@@ -70,6 +72,9 @@ function App() {
       <div className="note-app__header">
         <h1><Link to="/" className="note-item__title-link">Catatan Pribadi</Link></h1>
         <div>
+          <button onClick={toggleTheme} className="note-detail__back-button" style={{ marginRight: 8 }}>
+            {theme === 'dark' ? 'Terang' : 'Gelap'}
+          </button>
           {user ? (
             <>
               <span style={{ marginRight: 12 }}>Halo, {user.name}</span>
@@ -112,6 +117,14 @@ function App() {
         )}
       </div>
     </Router>
+  );
+}
+
+function App() {
+  return (
+    <ThemeProvider>
+      <AppInner />
+    </ThemeProvider>
   );
 }
 
