@@ -1,47 +1,117 @@
-import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom';
 import NoteForm from './components/NoteForm';
 import NoteList from './components/NoteList';
 import NoteDetail from './components/NoteDetail';
-import { getInitialData } from './utils';
+import AuthLogin from './components/AuthLogin';
+import AuthRegister from './components/AuthRegister';
+import { getActiveNotes, addNote, deleteNote as apiDeleteNote, getUserLogged, putAccessToken, getAccessToken } from './utils/network-data';
 
 function App() {
-  const [notes, setNotes] = useState(getInitialData());
+  const [notes, setNotes] = useState([]);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  function handleAddNote({ title, body }) {
-    const newNote = {
-      id: +new Date(),
-      title,
-      body,
-      archived: false,
-      createdAt: new Date().toISOString()
-    };
-    setNotes((prev) => [newNote, ...prev]);
+  async function loadUserAndNotes() {
+    setLoading(true);
+    setError('');
+    const token = getAccessToken();
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    const me = await getUserLogged();
+    if (me.error) {
+      setLoading(false);
+      return;
+    }
+    setUser(me.data);
+    const res = await getActiveNotes();
+    if (!res.error) {
+      setNotes(res.data);
+    } else {
+      setError('Gagal memuat catatan.');
+    }
+    setLoading(false);
   }
 
-  function handleDeleteNote(id) {
-    setNotes((prev) => prev.filter((note) => note.id !== id));
+  useEffect(() => {
+    loadUserAndNotes();
+  }, []);
+
+  async function handleAddNote({ title, body }) {
+    const result = await addNote({ title, body });
+    if (!result.error) {
+      // prepend note baru atau reload daftar
+      await loadUserAndNotes();
+    } else {
+      setError('Gagal menambah catatan.');
+    }
+  }
+
+  async function handleDeleteNote(id) {
+    const res = await apiDeleteNote(id);
+    if (!res.error) {
+      setNotes((prev) => prev.filter((n) => n.id !== id));
+    } else {
+      setError('Gagal menghapus catatan.');
+    }
+  }
+
+  function handleLogout() {
+    putAccessToken('');
+    setUser(null);
+    setNotes([]);
   }
 
   return (
     <Router>
-      <div className="container">
-        <Routes>
-          <Route 
-            path="/" 
-            element={
-              <>
-                <h1>Catatan Pribadi</h1>
-                <NoteForm onAddNote={handleAddNote} />
-                <NoteList notes={notes} onDeleteNote={handleDeleteNote} />
-              </>
-            } 
-          />
-          <Route 
-            path="/note/:id" 
-            element={<NoteDetail notes={notes} onDeleteNote={handleDeleteNote} />} 
-          />
-        </Routes>
+      <div className="note-app__header">
+        <h1><Link to="/" className="note-item__title-link">Catatan Pribadi</Link></h1>
+        <div>
+          {user ? (
+            <>
+              <span style={{ marginRight: 12 }}>Halo, {user.name}</span>
+              <button onClick={handleLogout} className="note-detail__back-button">Keluar</button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="note-detail__back-button" style={{ marginRight: 8 }}>Masuk</Link>
+              <Link to="/register" className="note-detail__back-button">Daftar</Link>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="note-app__body">
+        {loading ? (
+          <div className="container"><p>Memuat...</p></div>
+        ) : (
+          <Routes>
+            <Route 
+              path="/" 
+              element={
+                user ? (
+                  <div className="container">
+                    {error ? <p style={{ color: '#ff5f52' }}>{error}</p> : null}
+                    <NoteForm onAddNote={handleAddNote} />
+                    <NoteList notes={notes} onDeleteNote={handleDeleteNote} />
+                  </div>
+                ) : (
+                  <div className="container">
+                    <p>Silakan masuk untuk melihat catatan.</p>
+                  </div>
+                )
+              } 
+            />
+            <Route path="/login" element={<AuthLogin onLoginSuccess={(u) => { setUser(u); loadUserAndNotes(); }} />} />
+            <Route path="/register" element={<AuthRegister />} />
+            <Route 
+              path="/note/:id" 
+              element={<NoteDetail onDeleteNote={handleDeleteNote} />} 
+            />
+          </Routes>
+        )}
       </div>
     </Router>
   );

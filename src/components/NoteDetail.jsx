@@ -1,12 +1,35 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { showFormattedDate } from '../utils';
+import { getNote } from '../utils/network-data';
 
-function NoteDetail({ notes, onDeleteNote }) {
+function NoteDetail({ onDeleteNote }) {
   const { id } = useParams();
   const navigate = useNavigate();
-  
-  const note = notes.find((note) => note.id === parseInt(id));
+  const [note, setNote] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      const res = await getNote(id);
+      if (active) {
+        if (!res.error) setNote(res.data);
+        setLoading(false);
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="container">
+        <p>Memuat...</p>
+      </div>
+    );
+  }
 
   if (!note) {
     return (
