@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, Navigate } from 'react-router-dom';
 import NoteForm from './components/NoteForm';
 import NoteList from './components/NoteList';
 import NoteDetail from './components/NoteDetail';
@@ -98,17 +98,15 @@ function App() {
                     <NoteList notes={notes} onDeleteNote={handleDeleteNote} />
                   </div>
                 ) : (
-                  <div className="container">
-                    <p>Silakan masuk untuk melihat catatan.</p>
-                  </div>
+                  <Navigate to="/login" replace />
                 )
               } 
             />
-            <Route path="/login" element={<AuthLogin onLoginSuccess={(u) => { setUser(u); loadUserAndNotes(); }} />} />
-            <Route path="/register" element={<AuthRegister />} />
+            <Route path="/login" element={user ? <Navigate to="/" replace /> : <AuthLogin onLoginSuccess={(u) => { setUser(u); loadUserAndNotes(); }} />} />
+            <Route path="/register" element={user ? <Navigate to="/" replace /> : <AuthRegister />} />
             <Route 
               path="/note/:id" 
-              element={<NoteDetail onDeleteNote={handleDeleteNote} />} 
+              element={user ? <NoteDetail onDeleteNote={handleDeleteNote} /> : <Navigate to="/login" replace />} 
             />
           </Routes>
         )}
